@@ -33,7 +33,7 @@ jobs:
         shell: cmd
         run: build_all.bat
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: SoundMixer-unsigned
           path: |
