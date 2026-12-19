@@ -25,6 +25,7 @@ public partial class SoundEditor : UserControl
         _item = item;
         _clip = clip;
         InitializeComponent();
+        SliderClick.Attach(GainSlider);
         SoundName.Text = item.Name;
         Wave.Source = clip;
         Wave.SelectionChanged += UpdateInfo;

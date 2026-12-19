@@ -1,6 +1,6 @@
 1 VERSIONINFO
-FILEVERSION 1,2,0,0
-PRODUCTVERSION 1,2,0,0
+FILEVERSION 1,3,0,0
+PRODUCTVERSION 1,3,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -13,12 +13,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "valkdz"
       VALUE "FileDescription", "SoundMixer Audio Processing Object"
-      VALUE "FileVersion", "1.2.0.0"
+      VALUE "FileVersion", "1.3.0.0"
       VALUE "InternalName", "SoundMixerAPO"
       VALUE "LegalCopyright", "Copyright (C) 2026 valkdz"
       VALUE "OriginalFilename", "SoundMixerAPO.dll"
       VALUE "ProductName", "SoundMixer"
-      VALUE "ProductVersion", "1.2.0"
+      VALUE "ProductVersion", "1.3.0"
       VALUE "Comments", "Open-source soundboard that plays sounds straight into your microphone"
     END
   END

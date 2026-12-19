@@ -28,7 +28,10 @@ public sealed class SoundItem : INotifyPropertyChanged
         _lastPlayed = e.LastPlayed;
         _seconds = e.Seconds;
         Added = e.Added;
+        Mics = e.Mics is { Count: > 0 } m ? m.ToList() : null;
     }
+
+    public List<string>? Mics { get; set; }
 
     public string Path
     {
@@ -149,6 +152,7 @@ public sealed class SoundItem : INotifyPropertyChanged
         Added = Added,
         Seconds = _seconds,
         Volume = _volume,
+        Mics = Mics is { Count: > 0 } ? Mics.ToList() : null,
     };
 
     public event PropertyChangedEventHandler? PropertyChanged;

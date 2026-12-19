@@ -18,7 +18,7 @@ public sealed class AudioEngine : IDisposable
 
     private volatile Voice[] _voices = [];
     private Voice? _current;
-    private (Clip Clip, double Position, bool NoMic, float Gain)? _paused;
+    private (Clip Clip, double Position, bool NoMic, float Gain, string[]? Mics)? _paused;
 
     private WasapiOut? _monitorOut;
     private ClipPlayer? _monitorPlayer;
@@ -26,14 +26,57 @@ public sealed class AudioEngine : IDisposable
     private readonly Dictionary<string, Clip> _cache = new();
     private readonly LinkedList<string> _cacheOrder = new();
 
-    public ApoLink Apo { get; }
+    private readonly object _micLock = new();
+    private Dictionary<string, ApoLink> _mics = new();
+    private Dictionary<string, (bool Enabled, float Volume)> _micSettings = new();
 
     private float _micVolume = 1f, _monitorVolume = 0.5f;
 
     public AudioEngine()
     {
-        Apo = new ApoLink(() => Now);
     }
+
+    public IReadOnlyCollection<string> MicKeys => _mics.Keys;
+
+    public void SetMics(IEnumerable<string> keys)
+    {
+        var want = keys.Select(ApoLink.KeyOf).ToHashSet();
+        lock (_micLock)
+        {
+            var next = new Dictionary<string, ApoLink>();
+            foreach (var (k, link) in _mics)
+            {
+                if (want.Contains(k)) next[k] = link;
+                else link.Dispose();
+            }
+            foreach (var k in want)
+                if (!next.ContainsKey(k)) next[k] = new ApoLink(k, () => Now);
+            _mics = next;
+            ApplyMicVolumes();
+        }
+        lock (_playLock) SyncApo();
+    }
+
+    public void SetMicSettings(IEnumerable<(string Key, bool Enabled, float Volume)> settings)
+    {
+        lock (_micLock)
+        {
+            _micSettings = settings.ToDictionary(x => ApoLink.KeyOf(x.Key), x => (x.Enabled, x.Volume));
+            ApplyMicVolumes();
+        }
+        lock (_playLock) SyncApo();
+    }
+
+    private (bool Enabled, float Volume) MicSetting(string key) =>
+        _micSettings.TryGetValue(key, out var v) ? v : (true, 1f);
+
+    private void ApplyMicVolumes()
+    {
+        foreach (var (k, link) in _mics) link.Volume = _micVolume * MicSetting(k).Volume;
+    }
+
+    public bool IsMicActive(string key) => _mics.TryGetValue(ApoLink.KeyOf(key), out var l) && l.IsActive;
+    public bool IsMicOpen(string key) => _mics.TryGetValue(ApoLink.KeyOf(key), out var l) && l.IsOpen;
 
     internal double Now => _clock.Elapsed.TotalSeconds;
     internal Voice[] Voices => _voices;
@@ -44,7 +87,7 @@ public sealed class AudioEngine : IDisposable
         set
         {
             _micVolume = value;
-            Apo.Volume = value;
+            lock (_micLock) ApplyMicVolumes();
         }
     }
 
@@ -180,18 +223,34 @@ public sealed class AudioEngine : IDisposable
 
     private void SyncApo()
     {
-        Voice[] mic = SendToMic ? _voices.Where(v => !v.NoMic).ToArray() : [];
-        Apo.Sync(mic);
+        Dictionary<string, ApoLink> mics;
+        Dictionary<string, (bool Enabled, float Volume)> settings;
+        lock (_micLock)
+        {
+            mics = _mics;
+            settings = _micSettings;
+        }
+        var voices = _voices;
+        foreach (var (key, link) in mics)
+        {
+            bool enabled = !settings.TryGetValue(key, out var st) || st.Enabled;
+            Voice[] list = SendToMic
+                ? voices.Where(v => !v.NoMic && (v.Mics is { Length: > 0 } m ? m.Contains(key) : enabled)).ToArray()
+                : [];
+            link.Sync(list);
+        }
     }
 
-    public void Play(Clip clip, double startSeconds = 0, bool noMic = false, float gain = 1f, bool overlay = false)
+    public void Play(Clip clip, double startSeconds = 0, bool noMic = false, float gain = 1f, bool overlay = false, string[]? mics = null)
     {
+        if (mics is { Length: 0 }) mics = null;
+        else if (mics != null) mics = mics.Select(ApoLink.KeyOf).ToArray();
         long start = Math.Clamp((long)(startSeconds * Clip.Rate), 0, clip.Frames);
         lock (_playLock)
         {
             _paused = null;
             var now = Now;
-            var v = new Voice(Interlocked.Increment(ref _nextId), clip, start, now, gain, noMic);
+            var v = new Voice(Interlocked.Increment(ref _nextId), clip, start, now, gain, noMic, mics);
             Voice[] keep = overlay ? _voices.Where(x => x.EndTime > now).ToArray() : [];
             _voices = [.. keep, v];
             _current = v;
@@ -216,7 +275,7 @@ public sealed class AudioEngine : IDisposable
         {
             var c = _current;
             if (c == null) return;
-            _paused = (c.Clip, c.PositionAt(Now), c.NoMic, c.Gain);
+            _paused = (c.Clip, c.PositionAt(Now), c.NoMic, c.Gain, c.Mics);
             _current = null;
             _voices = _voices.Where(v => v != c).ToArray();
             SyncApo();
@@ -226,7 +285,7 @@ public sealed class AudioEngine : IDisposable
     public void Resume()
     {
         var p = _paused;
-        if (p is { } v) Play(v.Clip, v.Position, v.NoMic, v.Gain, overlay: true);
+        if (p is { } v) Play(v.Clip, v.Position, v.NoMic, v.Gain, overlay: true, v.Mics);
     }
 
     public void Seek(double seconds)
@@ -235,13 +294,13 @@ public sealed class AudioEngine : IDisposable
         {
             if (_paused is { } p)
             {
-                _paused = (p.Clip, Math.Clamp(seconds, 0, p.Clip.Seconds), p.NoMic, p.Gain);
+                _paused = (p.Clip, Math.Clamp(seconds, 0, p.Clip.Seconds), p.NoMic, p.Gain, p.Mics);
                 return;
             }
             var c = _current;
             if (c == null) return;
             long start = Math.Clamp((long)(seconds * Clip.Rate), 0, c.Clip.Frames);
-            var v = new Voice(Interlocked.Increment(ref _nextId), c.Clip, start, Now, c.Gain, c.NoMic);
+            var v = new Voice(Interlocked.Increment(ref _nextId), c.Clip, start, Now, c.Gain, c.NoMic, c.Mics);
             _voices = [.. _voices.Where(x => x != c), v];
             _current = v;
             SyncApo();
@@ -324,7 +383,11 @@ public sealed class AudioEngine : IDisposable
     public void Dispose()
     {
         CloseOutputs();
-        Apo.Dispose();
+        lock (_micLock)
+        {
+            foreach (var l in _mics.Values) l.Dispose();
+            _mics = new();
+        }
     }
 
     private sealed class ClipPlayer(AudioEngine engine) : ISampleProvider

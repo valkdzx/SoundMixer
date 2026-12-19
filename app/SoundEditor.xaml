@@ -70,7 +70,7 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <TextBlock Text="{local:Tr 'Усиление'}" VerticalAlignment="Center" Margin="0,0,14,0" />
-                    <Slider x:Name="GainSlider" Grid.Column="1" Minimum="-24" Maximum="24" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                    <Slider IsMoveToPointEnabled="True" x:Name="GainSlider" Grid.Column="1" Minimum="-24" Maximum="24" TickFrequency="0.5" IsSnapToTickEnabled="True"
                             VerticalAlignment="Center" ValueChanged="Gain_Changed" />
                     <TextBlock x:Name="GainText" Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" />
                     <ui:Button Grid.Column="3" Margin="14,0,0,0" Content="{local:Tr 'Нормализовать'}" Click="Normalize_Click"

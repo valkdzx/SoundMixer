@@ -33,7 +33,7 @@ static void RemoveTree(const std::wstring& dir)
 
 int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
 {
-    bool uninstall = false;
+    bool uninstall = false, update = false;
     std::wstring device;
     int argc = 0;
     LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
@@ -41,6 +41,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
         std::wstring a = argv[i];
         for (auto& c : a) c = (wchar_t)towlower(c);
         if (a == L"/uninstall" || a == L"-uninstall" || a == L"/u") uninstall = true;
+        else if (a == L"/update" || a == L"-update") update = true;
         else if ((a == L"/device" || a == L"-device") && i + 1 < argc) device = argv[++i];
     }
     if (argv) LocalFree(argv);
@@ -62,6 +63,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, LPWSTR, int)
                        L"-NoProfile -NonInteractive -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" +
                        dir + L"\\apo_setup.ps1\"";
     if (uninstall) cmd += L" -Uninstall";
+    if (update) cmd += L" -Update";
     if (!device.empty()) cmd += L" -Device \"" + device + L"\"";
 
     STARTUPINFOW si = {sizeof(si)};

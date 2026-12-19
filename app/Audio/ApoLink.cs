@@ -6,14 +6,23 @@ namespace SoundMixer.Audio;
 public sealed unsafe class ApoLink : IDisposable
 {
     private const uint Magic = 0x4142534D;
-    private const uint Version = 2;
+    private const uint Version = 3;
     private const int HeaderSize = 64;
     public const int DefaultCapacity = Clip.Rate * 4;
     private const long TotalSize = HeaderSize + (long)DefaultCapacity * 2 * sizeof(float);
-    public const string SectionName = @"Global\SoundMixerAPO_v2";
+    private const string SectionPrefix = @"Global\SoundMixerAPO_v3_";
 
-    public static string SharedPath { get; } = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SoundMixer", "shm.bin");
+    public string Key { get; }
+    private string SectionName => SectionPrefix + Key;
+    private string SharedPath => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "SoundMixer", $"shm_{Key}.bin");
+
+    public static string KeyOf(string mmDeviceIdOrKey)
+    {
+        int dot = mmDeviceIdOrKey.LastIndexOf('.');
+        var k = dot >= 0 ? mmDeviceIdOrKey[(dot + 1)..] : mmDeviceIdOrKey;
+        return k.Trim('{', '}').ToLowerInvariant();
+    }
 
     private readonly object _lock = new();
     private readonly Thread _thread;
@@ -40,14 +49,11 @@ public sealed unsafe class ApoLink : IDisposable
 
     public string Mode { get; private set; } = "none";
 
-    public ApoLink() : this(null)
+    public ApoLink(string key, Func<double>? clock = null)
     {
-    }
-
-    public ApoLink(Func<double>? clock)
-    {
+        Key = KeyOf(key);
         _now = clock ?? (() => _ownClock.Elapsed.TotalSeconds);
-        _thread = new Thread(Loop) { IsBackground = true, Name = "ApoLink", Priority = ThreadPriority.AboveNormal };
+        _thread = new Thread(Loop) { IsBackground = true, Name = "ApoLink " + Key, Priority = ThreadPriority.AboveNormal };
         _thread.Start();
     }
 

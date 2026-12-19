@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
+using Ellipse = System.Windows.Shapes.Ellipse;
 using System.Windows.Threading;
 using Microsoft.Win32;
 using SoundMixer.Audio;
@@ -121,6 +122,8 @@ public partial class MainWindow
         ProbeDurations(_sounds.Where(s => s.Seconds <= 0).ToList());
         if (!_cfg.FirstRunDone)
             ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => ShowFirstRun());
+        ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, InstallResizeHook);
+        foreach (var sl in new[] { MenuVolumeSlider, MicVolume, MonitorVolume }) SliderClick.Attach(sl);
 
         _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
         _updateTimer.Tick += (_, _) =>
@@ -526,6 +529,67 @@ public partial class MainWindow
         else UpdateCounts();
     }
 
+    private void BuildMicsMenu(List<SoundItem> sel)
+    {
+        MenuMics.Items.Clear();
+        var keys = _engine.MicKeys.ToList();
+        if (keys.Count == 0)
+        {
+            MenuMics.Items.Add(new MenuItem { Header = Loc.T("APO не установлен"), IsEnabled = false });
+            return;
+        }
+        var all = new MenuItem
+        {
+            Header = Loc.T("Все включённые (по умолчанию)"),
+            IsCheckable = true,
+            StaysOpenOnClick = true,
+            IsChecked = sel.Count > 0 && sel.All(s => s.Mics is not { Count: > 0 }),
+        };
+        MenuMics.Items.Add(all);
+        MenuMics.Items.Add(new Separator());
+        var items = new List<(MenuItem Item, string Key)>();
+        foreach (var key in keys.OrderBy(k => _micNames.GetValueOrDefault(k, k)))
+        {
+            var mi = new MenuItem
+            {
+                Header = _micNames.GetValueOrDefault(key, key),
+                IsCheckable = true,
+                StaysOpenOnClick = true,
+                IsChecked = sel.Count > 0 && sel.All(s => s.Mics?.Contains(key) == true),
+            };
+            items.Add((mi, key));
+            MenuMics.Items.Add(mi);
+        }
+        void Sync()
+        {
+            var cur = Selected();
+            all.IsChecked = cur.Count > 0 && cur.All(s => s.Mics is not { Count: > 0 });
+            foreach (var (mi, key) in items) mi.IsChecked = cur.Count > 0 && cur.All(s => s.Mics?.Contains(key) == true);
+        }
+        all.Click += (_, _) =>
+        {
+            foreach (var s in Selected()) s.Mics = null;
+            MarkDirty();
+            Sync();
+        };
+        foreach (var (mi, key) in items)
+        {
+            mi.Click += (_, _) =>
+            {
+                bool add = mi.IsChecked;
+                foreach (var s in Selected())
+                {
+                    var list = s.Mics ?? new List<string>();
+                    list.Remove(key);
+                    if (add) list.Add(key);
+                    s.Mics = list.Count > 0 ? list : null;
+                }
+                MarkDirty();
+                Sync();
+            };
+        }
+    }
+
     private void RowMenu_Opened(object sender, RoutedEventArgs e)
     {
         var sel = Selected();
@@ -538,6 +602,8 @@ public partial class MainWindow
         MenuVolumeSlider.Value = sel.FirstOrDefault()?.Volume ?? 100;
         MenuVolumeText.Text = Loc.F("Громкость {0}%", (int)MenuVolumeSlider.Value);
         _menuVolumeSync = false;
+
+        BuildMicsMenu(sel);
 
         MenuCategory.Items.Clear();
         var none = new MenuItem { Header = Loc.T("Без категории"), IsCheckable = true, IsChecked = sel.Count > 0 && sel.All(s => s.Category == "") };
@@ -747,7 +813,7 @@ public partial class MainWindow
                 ShowStatus(Loc.F("Не удалось открыть «{0}»: {1}", name, t.Exception.InnerException?.Message));
                 return;
             }
-            _engine.Play(t.Result, start, noMic, item.Volume / 100f, overlay ?? _cfg.Overlay);
+            _engine.Play(t.Result, start, noMic, item.Volume / 100f, overlay ?? _cfg.Overlay, item.Mics?.ToArray());
             SetCurrent(item);
             if (item.Seconds <= 0) item.Seconds = t.Result.Seconds;
             item.PlayCount++;
@@ -898,7 +964,17 @@ public partial class MainWindow
         MonitorRoute.ToolTip = _cfg.Monitor ? Loc.T("Слышать самому: включено") : Loc.T("Слышать самому: выключено");
     }
 
-    private void Seek_MouseDown(object sender, MouseButtonEventArgs e) => _seeking = true;
+    private void Seek_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (SliderClick.Jump(SeekSlider, e))
+        {
+            _seeking = false;
+            _engine.Seek(SeekSlider.Value);
+            CurTime.Text = SoundItem.Format(SeekSlider.Value);
+            return;
+        }
+        _seeking = true;
+    }
 
     private void Seek_MouseUp(object sender, MouseButtonEventArgs e)
     {
@@ -925,6 +1001,7 @@ public partial class MainWindow
             CompositionTarget.Rendering += OnMetersFrame;
         }
         if (++_tick % 10 == 0) UpdateApoStatus();
+        if (_tick % 60 == 0 && !_micBusy && !ApoInstaller.InstalledKeys().SetEquals(_engine.MicKeys)) _ = RefreshMicsAsync();
     }
 
     private bool _metersRunning;
@@ -1020,6 +1097,7 @@ public partial class MainWindow
         var outs = await Task.Run(AudioEngine.RenderDevices);
         FillDevices(outs);
         ApplyEngine();
+        await RefreshMicsAsync();
     }
 
     private void FillDevices(List<AudioDevice> outs)
@@ -1072,10 +1150,11 @@ public partial class MainWindow
         _engine.MonitorVolume = (float)(MonitorVolume.Value / 100);
     }
 
-    private void RefreshDevices_Click(object sender, RoutedEventArgs e)
+    private async void RefreshDevices_Click(object sender, RoutedEventArgs e)
     {
         LoadDevices();
         Setting_Changed(sender, e);
+        await RefreshMicsAsync();
     }
 
     private async void RestartAudio_Click(object sender, RoutedEventArgs e)
@@ -1086,7 +1165,7 @@ public partial class MainWindow
         await Task.Delay(1500);
         LoadDevices();
         Setting_Changed(sender, e);
-        UpdateApoStatus();
+        await RefreshMicsAsync();
         ShowStatus(msg);
         RestartAudioButton.IsEnabled = true;
     }
@@ -1119,7 +1198,6 @@ public partial class MainWindow
         MarkDirty();
     }
 
-    private void InstallApo_Click(object sender, RoutedEventArgs e) => ShowFirstRun(1);
 
     private void OpenWizard_Click(object sender, RoutedEventArgs e) => ShowFirstRun(0);
 
@@ -1179,20 +1257,135 @@ public partial class MainWindow
         _engine.Play(Audio.Clip.Chime(), 0, noMic: true);
     }
 
+    private readonly Dictionary<string, Ellipse> _micDots = new();
+    private Dictionary<string, string> _micNames = new();
+    private bool _micBusy;
+
+    internal async Task RefreshMicsAsync()
+    {
+        var (devices, installed) = await Task.Run(() => (AudioEngine.CaptureDevices(), ApoInstaller.InstalledKeys()));
+        _micNames = devices.GroupBy(d => ApoLink.KeyOf(d.Id)).ToDictionary(g => g.Key, g => g.First().Name);
+        _engine.SetMics(installed);
+        ApplyMicSettings();
+        BuildMicList(devices, installed);
+    }
+
+    private MicOutput MicConfig(string key)
+    {
+        var m = _cfg.MicOutputs.FirstOrDefault(x => x.Key == key);
+        if (m == null)
+        {
+            m = new MicOutput { Key = key };
+            _cfg.MicOutputs.Add(m);
+        }
+        return m;
+    }
+
+    private void ApplyMicSettings() =>
+        _engine.SetMicSettings(_cfg.MicOutputs.Select(m => (m.Key, m.Enabled, m.Volume / 100f)));
+
+    private void BuildMicList(List<AudioDevice> devices, HashSet<string> installed)
+    {
+        MicList.Children.Clear();
+        _micDots.Clear();
+        if (devices.Count == 0)
+        {
+            MicList.Children.Add(new TextBlock { Text = Loc.T("Микрофон не найден"), Style = (Style)FindResource("Hint") });
+            return;
+        }
+        foreach (var d in devices.OrderByDescending(d => installed.Contains(ApoLink.KeyOf(d.Id))))
+        {
+            var key = ApoLink.KeyOf(d.Id);
+            bool on = installed.Contains(key);
+            var row = new Border { Padding = new Thickness(12, 10, 12, 10), CornerRadius = new CornerRadius(8), Margin = new Thickness(0, 0, 0, 8) };
+            row.SetResourceReference(Border.BackgroundProperty, "SubtleFillColorSecondaryBrush");
+            var panel = new StackPanel();
+            row.Child = panel;
+
+            var head = new DockPanel();
+            var dot = new Ellipse { Width = 8, Height = 8, Margin = new Thickness(0, 0, 8, 0), VerticalAlignment = VerticalAlignment.Center };
+            DockPanel.SetDock(dot, Dock.Left);
+            head.Children.Add(dot);
+            head.Children.Add(new TextBlock { Text = d.Name, ToolTip = d.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center });
+            panel.Children.Add(head);
+            _micDots[key] = dot;
+
+            if (on)
+            {
+                var cfg = MicConfig(key);
+                var toggle = new Wpf.Ui.Controls.ToggleSwitch { Content = Loc.T("Выводить звуки"), IsChecked = cfg.Enabled, Margin = new Thickness(0, 10, 0, 0) };
+                toggle.Click += (_, _) =>
+                {
+                    cfg.Enabled = toggle.IsChecked == true;
+                    ApplyMicSettings();
+                    UpdateApoStatus();
+                    MarkDirty();
+                };
+                panel.Children.Add(toggle);
+
+                var volRow = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
+                var volText = new TextBlock { Width = 44, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Text = $"{cfg.Volume}%" };
+                DockPanel.SetDock(volText, Dock.Right);
+                volRow.Children.Add(volText);
+                var label = new TextBlock { Text = Loc.T("Громкость"), VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 10, 0) };
+                DockPanel.SetDock(label, Dock.Left);
+                volRow.Children.Add(label);
+                var slider = new Slider { Minimum = 0, Maximum = 200, Value = cfg.Volume, SmallChange = 5, LargeChange = 10, IsSnapToTickEnabled = true, TickFrequency = 5, IsMoveToPointEnabled = true, VerticalAlignment = VerticalAlignment.Center };
+                slider.ValueChanged += (_, _) =>
+                {
+                    cfg.Volume = (int)slider.Value;
+                    volText.Text = $"{cfg.Volume}%";
+                    ApplyMicSettings();
+                    MarkDirty();
+                };
+                SliderClick.Attach(slider);
+                volRow.Children.Add(slider);
+                panel.Children.Add(volRow);
+
+                var remove = new Wpf.Ui.Controls.Button { Content = Loc.T("Удалить APO"), Margin = new Thickness(0, 10, 0, 0) };
+                remove.Click += async (_, _) => await RunMicSetup(d.Id, uninstall: true);
+                panel.Children.Add(remove);
+            }
+            else
+            {
+                panel.Children.Add(new TextBlock { Text = Loc.T("APO не установлен"), FontSize = 12, Opacity = 0.7, Margin = new Thickness(16, 4, 0, 0) });
+                var install = new Wpf.Ui.Controls.Button { Content = Loc.T("Установить APO"), Margin = new Thickness(0, 10, 0, 0), Appearance = Wpf.Ui.Controls.ControlAppearance.Primary };
+                install.Click += async (_, _) => await RunMicSetup(d.Id, uninstall: false);
+                panel.Children.Add(install);
+            }
+            MicList.Children.Add(row);
+        }
+        UpdateApoStatus();
+    }
+
+    private async Task RunMicSetup(string deviceId, bool uninstall)
+    {
+        if (_micBusy) return;
+        _micBusy = true;
+        MicList.IsEnabled = false;
+        ShowStatus(uninstall ? Loc.T("Удаляю APO...") : Loc.T("Устанавливаю APO. Подтвердите запрос Windows, звук пропадёт на пару секунд."));
+        var (_, msg) = await ApoInstaller.RunAsync(deviceId, uninstall);
+        await Task.Delay(1000);
+        await RefreshMicsAsync();
+        MicList.IsEnabled = true;
+        _micBusy = false;
+        ShowStatus(msg);
+    }
+
     private void UpdateApoStatus()
     {
-        var apo = _engine.Apo;
-        if (apo.IsActive || apo.IsOpen)
+        foreach (var (key, dot) in _micDots)
         {
-            ApoDot.Fill = new SolidColorBrush(Color.FromRgb(0x6C, 0xCB, 0x5F));
-            ApoStatus.Text = Loc.T("APO установлен");
-            InstallApoButton.Visibility = Visibility.Collapsed;
-        }
-        else
-        {
-            ApoDot.Fill = new SolidColorBrush(Color.FromRgb(0xFF, 0x99, 0xA4));
-            ApoStatus.Text = Loc.T("APO не установлен");
-            InstallApoButton.Visibility = Visibility.Visible;
+            bool installed = _engine.MicKeys.Contains(key);
+            bool enabled = !installed || MicConfig(key).Enabled;
+            Color c = !installed ? Color.FromRgb(0x8A, 0x8A, 0x8A)
+                : !enabled ? Color.FromRgb(0xFC, 0xE1, 0x00)
+                : Color.FromRgb(0x6C, 0xCB, 0x5F);
+            if (dot.Fill is not SolidColorBrush b || b.Color != c) dot.Fill = new SolidColorBrush(c);
+            dot.ToolTip = !installed ? Loc.T("APO не установлен")
+                : !enabled ? Loc.T("APO установлен, вывод выключен")
+                : _engine.IsMicActive(key) ? Loc.T("APO установлен, микрофон сейчас используется")
+                : Loc.T("APO установлен");
         }
     }
 
@@ -1697,6 +1890,36 @@ public partial class MainWindow
     }
 
     public void TrayStop() => Stop();
+
+    private bool _resizeHook;
+
+    private void InstallResizeHook()
+    {
+        if (_resizeHook || System.Windows.Interop.HwndSource.FromHwnd(new System.Windows.Interop.WindowInteropHelper(this).Handle) is not { } src) return;
+        _resizeHook = true;
+        src.AddHook(TopEdgeHitTest);
+    }
+
+    [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential)]
+    private struct NativeRect { public int Left, Top, Right, Bottom; }
+
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetWindowRect(IntPtr hwnd, out NativeRect rect);
+
+    private IntPtr TopEdgeHitTest(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WM_NCHITTEST = 0x84, HTTOP = 12, HTTOPLEFT = 13, HTTOPRIGHT = 14;
+        if (msg != WM_NCHITTEST || WindowState != WindowState.Normal || !GetWindowRect(hwnd, out var r)) return IntPtr.Zero;
+        long lp = lParam.ToInt64();
+        int x = (short)(lp & 0xFFFF), y = (short)((lp >> 16) & 0xFFFF);
+        double scale = VisualTreeHelper.GetDpi(this).DpiScaleX;
+        int edge = (int)Math.Ceiling(6 * scale), corner = (int)Math.Ceiling(16 * scale);
+        if (y < r.Top || y >= r.Top + edge || x < r.Left || x >= r.Right) return IntPtr.Zero;
+        handled = true;
+        if (x < r.Left + corner) return HTTOPLEFT;
+        if (x >= r.Right - corner) return HTTOPRIGHT;
+        return HTTOP;
+    }
 
     public void ExitApp()
     {

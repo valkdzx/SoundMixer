@@ -165,6 +165,7 @@ public partial class FirstRun : UserControl
         _busy = false;
         UpdateApo(ok ? null : msg, error: !ok);
         if (ok) _host.Toast(msg);
+        await _host.RefreshMicsAsync();
     }
 
     private void OutPick_Changed(object sender, SelectionChangedEventArgs e)

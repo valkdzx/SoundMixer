@@ -17,7 +17,7 @@
 #pragma comment(lib, "shlwapi.lib")
 
 static const wchar_t* AppName = L"SoundMixer";
-static const wchar_t* AppVersion = L"1.2.0";
+static const wchar_t* AppVersion = L"1.3.0";
 static const wchar_t* ExeName = L"SoundMixer.exe";
 static const wchar_t* UninstKey = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SoundMixer";
 static const wchar_t* RuntimeUrl = L"https://aka.ms/dotnet/9.0/windowsdesktop-runtime-win-x64.exe";
@@ -293,6 +293,17 @@ static std::wstring DoInstall(bool desktop)
     std::wstring self = ModulePath();
     if (_wcsicmp(self.c_str(), uninst.c_str()) != 0 && !CopyFileW(self.c_str(), uninst.c_str(), FALSE))
         return T(L"Не удалось записать ", L"Couldn't write ") + uninst + L".";
+
+    wchar_t data[MAX_PATH];
+    ExpandEnvironmentStringsW(L"%ProgramData%\\SoundMixer\\installed.json", data, MAX_PATH);
+    if (GetFileAttributesW(data) != INVALID_FILE_ATTRIBUTES) {
+        Status(T(L"Обновляю APO на микрофонах...", L"Updating APO on microphones..."));
+        std::wstring apo = TempDir() + L"SoundMixerAPO-Setup-" + std::to_wstring(GetCurrentProcessId()) + L".exe";
+        if (ExtractResource(IDR_APO_SETUP, apo)) {
+            RunAndWait(apo, L"/update");
+            DeleteFileW(apo.c_str());
+        }
+    }
 
     Status(T(L"Создаю ярлыки...", L"Creating shortcuts..."));
     CreateShortcut(StartMenuLink(), exe);

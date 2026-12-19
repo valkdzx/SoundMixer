@@ -4,6 +4,9 @@
 #include <objbase.h>
 #include <audioenginebaseapo.h>
 #include <audiomediatype.h>
+#include <mmdeviceapi.h>
+#include <propsys.h>
+#include <wchar.h>
 #include <sddl.h>
 #include <new>
 #include <math.h>
@@ -56,11 +59,15 @@ static HMODULE g_module = nullptr;
 static volatile LONG g_objects = 0;
 static volatile LONG g_locks = 0;
 
-static HANDLE g_mapping = nullptr;
-static MsbShared* g_shared = nullptr;
+struct SharedSlot {
+    wchar_t key[MSB_KEY_LEN];
+    HANDLE mapping;
+    MsbShared* shared;
+};
+static SharedSlot g_slots[32];
 static SRWLOCK g_sharedLock = SRWLOCK_INIT;
 
-static HANDLE CreateSection()
+static HANDLE CreateSection(const wchar_t* key)
 {
     PSECURITY_DESCRIPTOR sd = nullptr;
     if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
@@ -69,69 +76,135 @@ static HANDLE CreateSection()
         DiagLog("shared: SDDL failed, error %lu", GetLastError());
         return nullptr;
     }
+    wchar_t name[160];
+    swprintf_s(name, L"%s%s", MSB_SECTION_PREFIX, key);
     SECURITY_ATTRIBUTES sa = {sizeof(sa), sd, FALSE};
     HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, &sa, PAGE_READWRITE | SEC_COMMIT,
-                                  0, (DWORD)MSB_TOTAL_SIZE, MSB_SECTION_NAME);
+                                  0, (DWORD)MSB_TOTAL_SIZE, name);
     DWORD err = GetLastError();
     LocalFree(sd);
-    if (!h) DiagLog("shared: section create failed, error %lu", err);
-    else DiagLog("shared: section %s", err == ERROR_ALREADY_EXISTS ? "opened" : "created");
+    if (!h) DiagLog("shared[%ls]: section create failed, error %lu", key, err);
+    else DiagLog("shared[%ls]: section %s", key, err == ERROR_ALREADY_EXISTS ? "opened" : "created");
     return h;
 }
 
-static MsbShared* AcquireShared()
+static HANDLE OpenFileSection(const wchar_t* key)
 {
+    wchar_t tmpl[MAX_PATH], path[MAX_PATH];
+    swprintf_s(tmpl, L"%sshm_%s.bin", MSB_SHARED_DIR, key);
+    if (!ExpandEnvironmentStringsW(tmpl, path, MAX_PATH)) return nullptr;
+    HANDLE f = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+                           nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (f == INVALID_HANDLE_VALUE) {
+        DiagLog("shared[%ls]: CreateFile failed, error %lu", key, GetLastError());
+        return nullptr;
+    }
+    HANDLE h = nullptr;
+    LARGE_INTEGER sz;
+    if (GetFileSizeEx(f, &sz) && (size_t)sz.QuadPart >= MSB_TOTAL_SIZE)
+        h = CreateFileMappingW(f, nullptr, PAGE_READWRITE, 0, 0, nullptr);
+    if (!h) DiagLog("shared[%ls]: mapping failed, error %lu", key, GetLastError());
+    CloseHandle(f);
+    return h;
+}
+
+static MsbShared* AcquireShared(const wchar_t* key)
+{
+    MsbShared* result = nullptr;
     AcquireSRWLockExclusive(&g_sharedLock);
-    if (!g_shared) {
-        HANDLE h = CreateSection();
-        wchar_t path[MAX_PATH];
-        if (!h && ExpandEnvironmentStringsW(MSB_SHARED_FILE, path, MAX_PATH)) {
-            HANDLE f = CreateFileW(path, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-                                   nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-            if (f == INVALID_HANDLE_VALUE)
-                DiagLog("shared: CreateFile failed, error %lu", GetLastError());
-            if (f != INVALID_HANDLE_VALUE) {
-                LARGE_INTEGER sz;
-                if (GetFileSizeEx(f, &sz) && (size_t)sz.QuadPart >= MSB_TOTAL_SIZE)
-                    h = CreateFileMappingW(f, nullptr, PAGE_READWRITE, 0, 0, nullptr);
-                if (!h) DiagLog("shared: mapping failed, error %lu", GetLastError());
-                CloseHandle(f);
-            }
+    SharedSlot* free = nullptr;
+    for (auto& slot : g_slots) {
+        if (slot.shared && _wcsicmp(slot.key, key) == 0) {
+            result = slot.shared;
+            break;
         }
+        if (!slot.shared && !free) free = &slot;
+    }
+    if (!result && free) {
+        HANDLE h = CreateSection(key);
+        if (!h) h = OpenFileSection(key);
         if (h) {
             void* p = MapViewOfFile(h, FILE_MAP_ALL_ACCESS, 0, 0, MSB_TOTAL_SIZE);
             if (p) {
-                g_mapping = h;
-                g_shared = static_cast<MsbShared*>(p);
-                DiagLog("shared: mapped OK");
-                if (g_shared->magic != MSB_MAGIC || g_shared->version != MSB_VERSION ||
-                    g_shared->capacity == 0 || g_shared->capacity > MSB_CAPACITY) {
-                    g_shared->magic = 0;
+                auto* s = static_cast<MsbShared*>(p);
+                if (s->magic != MSB_MAGIC || s->version != MSB_VERSION ||
+                    s->capacity == 0 || s->capacity > MSB_CAPACITY) {
+                    s->magic = 0;
                     MemoryBarrier();
-                    g_shared->version = MSB_VERSION;
-                    g_shared->capacity = MSB_CAPACITY;
-                    g_shared->written = 0;
-                    g_shared->total = 0;
-                    g_shared->volume = 1.0f;
+                    s->version = MSB_VERSION;
+                    s->capacity = MSB_CAPACITY;
+                    s->written = 0;
+                    s->total = 0;
+                    s->volume = 1.0f;
                     MemoryBarrier();
-                    g_shared->magic = MSB_MAGIC;
+                    s->magic = MSB_MAGIC;
                 }
+                wcscpy_s(free->key, key);
+                free->mapping = h;
+                free->shared = s;
+                result = s;
+                DiagLog("shared[%ls]: mapped OK", key);
             } else {
                 CloseHandle(h);
             }
         }
     }
-    MsbShared* s = g_shared;
     ReleaseSRWLockExclusive(&g_sharedLock);
-    return s;
+    return result;
 }
 
 static void ReleaseSharedAll()
 {
-    if (g_shared) UnmapViewOfFile(g_shared);
-    if (g_mapping) CloseHandle(g_mapping);
-    g_shared = nullptr;
-    g_mapping = nullptr;
+    for (auto& slot : g_slots) {
+        if (slot.shared) UnmapViewOfFile(slot.shared);
+        if (slot.mapping) CloseHandle(slot.mapping);
+        slot = {};
+    }
+}
+
+static void NormalizeKey(const wchar_t* id, wchar_t* key)
+{
+    const wchar_t* dot = wcsrchr(id, L'.');
+    const wchar_t* p = dot ? dot + 1 : id;
+    size_t n = 0;
+    for (; *p && n + 1 < MSB_KEY_LEN; ++p) {
+        if (*p == L'{' || *p == L'}') continue;
+        key[n++] = towlower(*p);
+    }
+    key[n] = 0;
+}
+
+static const PROPERTYKEY kEndpointGuid =
+    {{0x1da5d803, 0xd492, 0x4edd, {0x8c, 0x23, 0xe0, 0xc0, 0xff, 0xee, 0x7f, 0x0e}}, 4};
+
+static void EndpointKeyFromInit(UINT32 cb, BYTE* data, wchar_t* key)
+{
+    key[0] = 0;
+    if (!data || cb < sizeof(APOInitSystemEffects)) return;
+    auto* init = reinterpret_cast<APOInitSystemEffects*>(data);
+    __try {
+        if (IMMDeviceCollection* col = init->pDeviceCollection) {
+            UINT count = 0;
+            IMMDevice* dev = nullptr;
+            if (SUCCEEDED(col->GetCount(&count)) && count > 0 && SUCCEEDED(col->Item(count - 1, &dev)) && dev) {
+                LPWSTR id = nullptr;
+                if (SUCCEEDED(dev->GetId(&id)) && id) {
+                    NormalizeKey(id, key);
+                    CoTaskMemFree(id);
+                }
+                dev->Release();
+            }
+        }
+        if (!key[0] && init->pAPOEndpointProperties) {
+            PROPVARIANT v;
+            PropVariantInit(&v);
+            if (SUCCEEDED(init->pAPOEndpointProperties->GetValue(kEndpointGuid, &v)) && v.vt == VT_LPWSTR && v.pwszVal)
+                NormalizeKey(v.pwszVal, key);
+            PropVariantClear(&v);
+        }
+    } __except (EXCEPTION_EXECUTE_HANDLER) {
+        key[0] = 0;
+    }
 }
 
 class SoundMixerAPO : public IAudioProcessingObject,
@@ -223,9 +296,11 @@ public:
         *pp = p;
         return S_OK;
     }
-    STDMETHODIMP Initialize(UINT32 cb, BYTE*) override
+    STDMETHODIMP Initialize(UINT32 cb, BYTE* data) override
     {
-        DiagLog("Initialize cb=%u", cb);
+        EndpointKeyFromInit(cb, data, m_key);
+        if (!m_key[0]) wcscpy_s(m_key, L"default");
+        DiagLog("Initialize cb=%u endpoint=%ls", cb, m_key);
         return S_OK;
     }
 
@@ -260,7 +335,7 @@ public:
             return APOERR_FORMAT_NOT_SUPPORTED;
         m_channels = f.dwSamplesPerFrame ? f.dwSamplesPerFrame : 1;
         m_rate = f.fFramesPerSecond > 0 ? f.fFramesPerSecond : 48000.0f;
-        m_shared = AcquireShared();
+        m_shared = AcquireShared(m_key);
         m_clipId = m_shared ? m_shared->clipId : 0;
         if (m_shared) m_shared->apoRate = (uint32_t)m_rate;
         m_cursor = -1.0;
@@ -400,6 +475,7 @@ private:
     UINT32 m_hbFrames = 0;
     UINT32 m_hbEvery = 12000;
     MsbShared* m_shared = nullptr;
+    wchar_t m_key[MSB_KEY_LEN] = L"default";
     int64_t m_clipId = 0;
     double m_cursor = -1.0;
 };

@@ -40,7 +40,9 @@ public static class ApoInstaller
     }
 
     public static bool IsInstalledOn(string? mmDeviceId) =>
-        mmDeviceId != null && InstalledEndpoints().Contains(EndpointKey(mmDeviceId));
+        mmDeviceId != null && InstalledKeys().Contains(ApoLink.KeyOf(mmDeviceId));
+
+    public static HashSet<string> InstalledKeys() => InstalledEndpoints().Select(ApoLink.KeyOf).ToHashSet();
 
     public static bool IsInstalledAnywhere => InstalledEndpoints().Count > 0;
 
@@ -56,7 +58,9 @@ public static class ApoInstaller
             return (false, Loc.T("Не удалось распаковать установщик: ") + e.Message);
         }
 
-        var args = uninstall ? "/uninstall" : $"/device \"{EndpointKey(mmDeviceId ?? "")}\"";
+        var args = uninstall
+            ? (mmDeviceId == null ? "/uninstall" : $"/uninstall /device \"{EndpointKey(mmDeviceId)}\"")
+            : $"/device \"{EndpointKey(mmDeviceId ?? "")}\"";
         Process? p;
         try
         {

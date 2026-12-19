@@ -695,10 +695,13 @@
                                     <MenuItem.Header>
                                         <StackPanel Orientation="Horizontal">
                                             <TextBlock x:Name="MenuVolumeText" Width="118" VerticalAlignment="Center" Text="{local:Tr 'Громкость 100%'}" />
-                                            <Slider x:Name="MenuVolumeSlider" Width="150" Minimum="0" Maximum="200" SmallChange="5" LargeChange="10"
+                                            <Slider IsMoveToPointEnabled="True" x:Name="MenuVolumeSlider" Width="150" Minimum="0" Maximum="200" SmallChange="5" LargeChange="10"
                                                     IsSnapToTickEnabled="True" TickFrequency="5" ValueChanged="MenuVolume_Changed" />
                                         </StackPanel>
                                     </MenuItem.Header>
+                                </MenuItem>
+                                <MenuItem x:Name="MenuMics" Header="{local:Tr 'Микрофоны'}">
+                                    <MenuItem.Icon><TextBlock Style="{StaticResource Glyph}" Text="&#xE7FA;" /></MenuItem.Icon>
                                 </MenuItem>
                                 <Separator />
                                 <MenuItem x:Name="MenuHotkey" Header="{local:Tr 'Назначить клавишу'}" Click="Menu_SetHotkey">
@@ -768,17 +771,9 @@
                         </Grid>
 
                         <TextBlock Style="{StaticResource SectionHeader}" Text="{local:Tr 'ЗВУК В МИКРОФОН'}" />
-                        <Border Padding="12,10" CornerRadius="8"
-                                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                            <StackPanel>
-                                <StackPanel Orientation="Horizontal">
-                                    <Ellipse x:Name="ApoDot" Width="8" Height="8" Fill="Gray" Margin="0,0,8,0" />
-                                    <TextBlock x:Name="ApoStatus" Text="{local:Tr 'Проверка'}" FontSize="12" TextWrapping="Wrap" Width="250" />
-                                </StackPanel>
-                                <ui:Button x:Name="InstallApoButton" Content="{local:Tr 'Установить APO'}" Margin="0,8,0,0"
-                                           Click="InstallApo_Click" Visibility="Collapsed" />
-                            </StackPanel>
-                        </Border>
+                        <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
+                                   Text="{local:Tr 'Звуки идут во все включённые микрофоны. Каждому звуку можно выбрать свои микрофоны: правая кнопка по звуку, пункт «Микрофоны».'}" />
+                        <StackPanel x:Name="MicList" />
 
                         <TextBlock Style="{StaticResource SectionHeader}" Text="{local:Tr 'НАУШНИКИ'}" />
                         <TextBlock Style="{StaticResource Hint}" Margin="0,0,0,8"
@@ -940,13 +935,13 @@
                     </Grid.RowDefinitions>
                     <ToggleButton x:Name="MicRoute" Style="{StaticResource IconToggle}" Width="32" Height="32" FontSize="14"
                                   Content="&#xE7FA;" Click="Route_Click" ToolTip="{local:Tr 'Звуки в микрофон: включено'}" />
-                    <Slider x:Name="MicVolume" Style="{StaticResource VolumeSlider}" Grid.Column="1" Minimum="0" Maximum="200" Value="100" Margin="4,0,0,0"
+                    <Slider IsMoveToPointEnabled="True" x:Name="MicVolume" Style="{StaticResource VolumeSlider}" Grid.Column="1" Minimum="0" Maximum="200" Value="100" Margin="4,0,0,0"
                             ValueChanged="Volume_Changed" VerticalAlignment="Center" ToolTip="{local:Tr 'Громкость в микрофоне'}" />
                     <TextBlock x:Name="MicVolumeText" Grid.Column="2" FontSize="11" TextAlignment="Right" VerticalAlignment="Center"
                                Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                     <ToggleButton x:Name="MonitorRoute" Grid.Row="1" Style="{StaticResource IconToggle}" Width="32" Height="32"
                                   FontSize="14" Content="&#xF472;" Click="Route_Click" ToolTip="{local:Tr 'Слышать самому: включено'}" />
-                    <Slider x:Name="MonitorVolume" Style="{StaticResource VolumeSlider}" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="200" Value="50" Margin="4,0,0,0"
+                    <Slider IsMoveToPointEnabled="True" x:Name="MonitorVolume" Style="{StaticResource VolumeSlider}" Grid.Row="1" Grid.Column="1" Minimum="0" Maximum="200" Value="50" Margin="4,0,0,0"
                             ValueChanged="Volume_Changed" VerticalAlignment="Center" ToolTip="{local:Tr 'Громкость в наушниках'}" />
                     <TextBlock x:Name="MonitorVolumeText" Grid.Row="1" Grid.Column="2" FontSize="11" TextAlignment="Right"
                                VerticalAlignment="Center" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />

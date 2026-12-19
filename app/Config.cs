@@ -15,6 +15,14 @@ public sealed class SoundEntry
     public DateTime Added { get; set; } = DateTime.Now;
     public double Seconds { get; set; }
     public int Volume { get; set; } = 100;
+    public List<string>? Mics { get; set; }
+}
+
+public sealed class MicOutput
+{
+    public string Key { get; set; } = "";
+    public bool Enabled { get; set; } = true;
+    public int Volume { get; set; } = 100;
 }
 
 public sealed class AppConfig
@@ -28,6 +36,7 @@ public sealed class AppConfig
     public double MonitorVolume { get; set; } = 50;
 
     public List<string> Categories { get; set; } = new();
+    public List<MicOutput> MicOutputs { get; set; } = new();
 
     public bool SendToMic { get; set; } = true;
     public string Repeat { get; set; } = "off";

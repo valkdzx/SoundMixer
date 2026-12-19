@@ -242,5 +242,13 @@ public static partial class Loc
         ["Файлы не найдены: {0}."] = "Files not found: {0}.",
         ["Все звуки из этого списка уже есть."] = "All sounds from this list are already here.",
         ["В файле не найдено звуков."] = "No sounds found in the file.",
+        ["Звуки идут во все включённые микрофоны. Каждому звуку можно выбрать свои микрофоны: правая кнопка по звуку, пункт «Микрофоны»."] = "Sounds go into every enabled microphone. You can pick microphones for each sound: right-click it and choose “Microphones”.",
+        ["Микрофоны"] = "Microphones",
+        ["Выводить звуки"] = "Send sounds",
+        ["Громкость"] = "Volume",
+        ["Удалить APO"] = "Remove APO",
+        ["APO установлен, вывод выключен"] = "APO is installed, output is off",
+        ["APO установлен, микрофон сейчас используется"] = "APO is installed, the microphone is in use",
+        ["Все включённые (по умолчанию)"] = "All enabled (default)",
     };
 }
