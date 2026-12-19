@@ -233,5 +233,14 @@ public static partial class Loc
         ["Обновление отменено."] = "Update canceled.",
         ["Не удалось скачать обновление: {0}"] = "Couldn't download the update: {0}",
         ["Скачанный файл повреждён."] = "The downloaded file is corrupted.",
+        ["Импорт из Soundpad..."] = "Import from Soundpad...",
+        ["Добавить звуки и категории из списка Soundpad (файл .spl)"] = "Add sounds and categories from a Soundpad sound list (.spl file)",
+        ["Список звуков Soundpad"] = "Soundpad sound list",
+        ["Список Soundpad|*.spl;*.xml|Все файлы|*.*"] = "Soundpad list|*.spl;*.xml|All files|*.*",
+        ["Не удалось прочитать список: {0}"] = "Couldn't read the list: {0}",
+        ["Импортировано звуков: {0}."] = "Sounds imported: {0}.",
+        ["Файлы не найдены: {0}."] = "Files not found: {0}.",
+        ["Все звуки из этого списка уже есть."] = "All sounds from this list are already here.",
+        ["В файле не найдено звуков."] = "No sounds found in the file.",
     };
 }

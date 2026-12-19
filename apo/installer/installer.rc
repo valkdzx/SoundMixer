@@ -4,8 +4,8 @@ IDR_APO_DLL   RCDATA "..\\out\\SoundMixerAPO.dll"
 IDR_SETUP_PS1 RCDATA "..\\apo_setup.ps1"
 
 1 VERSIONINFO
-FILEVERSION 1,1,0,0
-PRODUCTVERSION 1,1,0,0
+FILEVERSION 1,2,0,0
+PRODUCTVERSION 1,2,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -18,12 +18,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "valkdz"
       VALUE "FileDescription", "SoundMixer APO Setup"
-      VALUE "FileVersion", "1.1.0.0"
+      VALUE "FileVersion", "1.2.0.0"
       VALUE "InternalName", "SoundMixerAPO-Setup"
       VALUE "LegalCopyright", "Copyright (C) 2026 valkdz"
       VALUE "OriginalFilename", "SoundMixerAPO-Setup.exe"
       VALUE "ProductName", "SoundMixer"
-      VALUE "ProductVersion", "1.1.0"
+      VALUE "ProductVersion", "1.2.0"
       VALUE "Comments", "Open-source soundboard that plays sounds straight into your microphone"
     END
   END

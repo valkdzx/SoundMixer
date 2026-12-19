@@ -844,7 +844,10 @@
                                        Click="CheckUpdates_Click" />
                         </Grid>
 
-                        <ui:Button Content="{local:Tr 'Обновить список устройств'}" Margin="0,22,0,0" HorizontalAlignment="Stretch"
+                        <ui:Button Content="{local:Tr 'Импорт из Soundpad...'}" Margin="0,22,0,0" HorizontalAlignment="Stretch"
+                                   ToolTip="{local:Tr 'Добавить звуки и категории из списка Soundpad (файл .spl)'}"
+                                   Click="ImportSoundpad_Click" />
+                        <ui:Button Content="{local:Tr 'Обновить список устройств'}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
                                    Click="RefreshDevices_Click" />
                         <ui:Button x:Name="RestartAudioButton" Content="{local:Tr 'Перезапустить Windows Audio'}" Margin="0,8,0,0" HorizontalAlignment="Stretch"
                                    ToolTip="{local:Tr 'Если звук пропал или APO не подхватился. Звук на компьютере пропадёт на пару секунд.'}"

@@ -424,6 +424,61 @@ public partial class MainWindow
         if (dlg.ShowDialog(this) == true) AddPaths(dlg.FileNames);
     }
 
+    private void ImportSoundpad_Click(object sender, RoutedEventArgs e)
+    {
+        var dlg = new OpenFileDialog
+        {
+            Title = Loc.T("Список звуков Soundpad"),
+            Filter = Loc.T("Список Soundpad|*.spl;*.xml|Все файлы|*.*"),
+        };
+        if (SoundpadImport.DefaultDir is { } dir) dlg.InitialDirectory = dir;
+        if (dlg.ShowDialog(this) != true) return;
+
+        List<ImportedSound> list;
+        try
+        {
+            list = SoundpadImport.Read(dlg.FileName);
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(Loc.F("Не удалось прочитать список: {0}", ex.Message));
+            return;
+        }
+
+        var known = new HashSet<string>(_sounds.Select(s => s.Path), StringComparer.OrdinalIgnoreCase);
+        var cats = new HashSet<string>(_categories.Select(c => c.Category!), StringComparer.OrdinalIgnoreCase);
+        var added = new List<SoundItem>();
+        int missing = 0;
+        foreach (var s in list)
+        {
+            if (!File.Exists(s.Path)) { missing++; continue; }
+            if (!Audio.Clip.IsSupported(s.Path) || !known.Add(s.Path)) continue;
+            if (s.Category.Length > 0 && cats.Add(s.Category))
+                _categories.Add(new NavItem("cat", s.Category, "\uF419", s.Category));
+            var item = new SoundItem(new SoundEntry
+            {
+                Path = s.Path,
+                Name = s.Title,
+                Category = s.Category,
+                PlayCount = s.PlayCount,
+                LastPlayed = s.LastPlayed,
+                Added = s.Added ?? DateTime.Now,
+                Seconds = s.Seconds,
+            });
+            _sounds.Add(item);
+            added.Add(item);
+        }
+        SaveCategories();
+        LibraryList.SelectedItem = _navAll;
+        Refresh();
+        string msg = Loc.F("Импортировано звуков: {0}.", added.Count);
+        if (missing > 0) msg += " " + Loc.F("Файлы не найдены: {0}.", missing);
+        if (added.Count == 0 && missing == 0 && list.Count > 0) msg = Loc.T("Все звуки из этого списка уже есть.");
+        if (list.Count == 0) msg = Loc.T("В файле не найдено звуков.");
+        ShowStatus(msg);
+        ProbeDurations(added);
+    }
+
     private void AddFolder_Click(object sender, RoutedEventArgs e)
     {
         var dlg = new OpenFolderDialog { Title = Loc.T("Папка со звуками") };

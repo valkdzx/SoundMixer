@@ -17,7 +17,7 @@
 #pragma comment(lib, "shlwapi.lib")
 
 static const wchar_t* AppName = L"SoundMixer";
-static const wchar_t* AppVersion = L"1.1.0";
+static const wchar_t* AppVersion = L"1.2.0";
 static const wchar_t* ExeName = L"SoundMixer.exe";
 static const wchar_t* UninstKey = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SoundMixer";
 static const wchar_t* RuntimeUrl = L"https://aka.ms/dotnet/9.0/windowsdesktop-runtime-win-x64.exe";
