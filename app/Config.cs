@@ -35,6 +35,7 @@ public sealed class AppConfig
     public bool PttEnabled { get; set; }
     public string PttKey { get; set; } = "";
     public string Language { get; set; } = "";
+    public bool CheckUpdates { get; set; } = true;
 
     public string StopHotkey { get; set; } = "";
     public string PauseHotkey { get; set; } = "";

@@ -634,9 +634,16 @@
                     <Border x:Name="StatusBar" Grid.Row="1" Margin="16,0,16,8" Padding="12,8" CornerRadius="6"
                             Visibility="Collapsed" Background="#33FCE100">
                         <Grid>
-                            <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="12" Margin="0,0,28,0" />
-                            <Button Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10"
-                                    HorizontalAlignment="Right" VerticalAlignment="Top" Content="&#xF36A;" Click="StatusClose_Click" />
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <TextBlock x:Name="StatusText" TextWrapping="Wrap" FontSize="12" Margin="0,0,8,0" VerticalAlignment="Center" />
+                            <ui:Button x:Name="StatusAction" Grid.Column="1" Appearance="Primary" Padding="12,4" FontSize="12"
+                                       Margin="0,0,8,0" VerticalAlignment="Center" Visibility="Collapsed" Click="StatusAction_Click" />
+                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Width="24" Height="24" FontSize="10"
+                                    VerticalAlignment="Top" Content="&#xF36A;" Click="StatusClose_Click" />
                         </Grid>
                     </Border>
 
@@ -829,6 +836,13 @@
                         </Grid>
                         <ui:ToggleSwitch x:Name="AutostartToggle" Margin="0,12,0,0" Content="{local:Tr 'Запускать вместе с Windows'}"
                                          Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" />
+                        <ui:ToggleSwitch x:Name="UpdateToggle" Margin="0,12,0,0" Content="{local:Tr 'Проверять обновления'}"
+                                         Checked="AppSetting_Changed" Unchecked="AppSetting_Changed" />
+                        <Grid Margin="0,10,0,0">
+                            <TextBlock x:Name="VersionText" VerticalAlignment="Center" FontSize="12" Opacity="0.7" />
+                            <ui:Button x:Name="UpdateCheckButton" HorizontalAlignment="Right" Content="{local:Tr 'Проверить сейчас'}"
+                                       Click="CheckUpdates_Click" />
+                        </Grid>
 
                         <ui:Button Content="{local:Tr 'Обновить список устройств'}" Margin="0,22,0,0" HorizontalAlignment="Stretch"
                                    Click="RefreshDevices_Click" />

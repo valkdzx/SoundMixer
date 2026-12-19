@@ -88,6 +88,8 @@ public partial class MainWindow
         TrayToggle.IsChecked = _cfg.MinimizeToTray;
         OverlayToggle.IsChecked = _cfg.Overlay;
         LanguagePick.SelectedIndex = _cfg.Language switch { "ru" => 1, "en" => 2, _ => 0 };
+        UpdateToggle.IsChecked = _cfg.CheckUpdates;
+        VersionText.Text = $"SoundMixer {Updater.Current}";
         PttToggle.IsChecked = _cfg.PttEnabled;
         HkPtt.Content = Hotkey.Parse(_cfg.PttKey)?.Display ?? Loc.T("Не задана");
         AutostartToggle.IsChecked = Autostart.IsEnabled;
@@ -119,6 +121,14 @@ public partial class MainWindow
         ProbeDurations(_sounds.Where(s => s.Seconds <= 0).ToList());
         if (!_cfg.FirstRunDone)
             ContentRendered += (_, _) => Dispatcher.BeginInvoke(DispatcherPriority.Background, () => ShowFirstRun());
+
+        _updateTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
+        _updateTimer.Tick += (_, _) =>
+        {
+            _updateTimer.Interval = TimeSpan.FromHours(12);
+            if (_cfg.CheckUpdates) _ = CheckUpdatesAsync(false);
+        };
+        _updateTimer.Start();
     }
 
     private bool Filter(object o)
@@ -1039,6 +1049,7 @@ public partial class MainWindow
         if (_loading) return;
         _cfg.MinimizeToTray = TrayToggle.IsChecked == true;
         _cfg.Overlay = OverlayToggle.IsChecked == true;
+        _cfg.CheckUpdates = UpdateToggle.IsChecked == true;
         _cfg.PttEnabled = PttToggle.IsChecked == true;
         if (!_cfg.PttEnabled) PushToTalk.Release();
         bool auto = AutostartToggle.IsChecked == true;
@@ -1130,8 +1141,78 @@ public partial class MainWindow
         }
     }
 
+    private readonly DispatcherTimer _updateTimer;
+    private UpdateInfo? _update;
+    private Version? _updateShown;
+    private bool _updating;
+
+    private async Task CheckUpdatesAsync(bool manual)
+    {
+        if (_updating) return;
+        UpdateCheckButton.IsEnabled = false;
+        try
+        {
+            var u = await Updater.CheckAsync();
+            if (u == null)
+            {
+                if (manual) ShowStatus(Loc.F("У вас последняя версия ({0}).", Updater.Current));
+                return;
+            }
+            if (!manual && _updateShown == u.Version) return;
+            _update = u;
+            _updateShown = u.Version;
+            ShowStatus(Loc.F("Доступна новая версия SoundMixer {0}.", u.Version));
+            StatusAction.Content = Loc.T("Обновить");
+            StatusAction.IsEnabled = true;
+            StatusAction.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex)
+        {
+            if (manual) ShowStatus(Loc.F("Не удалось проверить обновления: {0}", ex.Message));
+        }
+        finally
+        {
+            UpdateCheckButton.IsEnabled = true;
+        }
+    }
+
+    private void CheckUpdates_Click(object sender, RoutedEventArgs e) => _ = CheckUpdatesAsync(true);
+
+    private async void StatusAction_Click(object sender, RoutedEventArgs e)
+    {
+        if (_update is not { } u || _updating) return;
+        _updating = true;
+        StatusAction.IsEnabled = false;
+        try
+        {
+            var progress = new Progress<double>(f => StatusText.Text = Loc.F("Скачиваю обновление... {0}%", (int)(f * 100)));
+            StatusText.Text = Loc.F("Скачиваю обновление... {0}%", 0);
+            var path = await Updater.DownloadAsync(u, progress);
+            try
+            {
+                Process.Start(new ProcessStartInfo(path) { UseShellExecute = true });
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                ShowStatus(Loc.T("Обновление отменено."));
+                return;
+            }
+            ExitApp();
+        }
+        catch (Exception ex)
+        {
+            ShowStatus(Loc.F("Не удалось скачать обновление: {0}", ex.Message));
+            Updater.OpenPage(u.PageUrl);
+        }
+        finally
+        {
+            _updating = false;
+        }
+    }
+
     private void ShowStatus(string? text)
     {
+        StatusAction.Visibility = Visibility.Collapsed;
         StatusText.Text = text ?? "";
         bool show = !string.IsNullOrEmpty(text);
         if (show && StatusBar.Visibility != Visibility.Visible)

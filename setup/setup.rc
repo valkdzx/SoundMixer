@@ -5,8 +5,8 @@ IDR_APP_EXE   RCDATA "..\\dist\\SoundMixer.exe"
 IDR_APO_SETUP RCDATA "..\\apo\\out\\SoundMixerAPO-Setup.exe"
 
 1 VERSIONINFO
-FILEVERSION 1,0,0,0
-PRODUCTVERSION 1,0,0,0
+FILEVERSION 1,1,0,0
+PRODUCTVERSION 1,1,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -19,12 +19,12 @@ BEGIN
     BEGIN
       VALUE "CompanyName", "valkdz"
       VALUE "FileDescription", "SoundMixer Setup"
-      VALUE "FileVersion", "1.0.0.0"
+      VALUE "FileVersion", "1.1.0.0"
       VALUE "InternalName", "SoundMixer-Setup"
       VALUE "LegalCopyright", "Copyright (C) 2026 valkdz"
       VALUE "OriginalFilename", "SoundMixer-Setup.exe"
       VALUE "ProductName", "SoundMixer"
-      VALUE "ProductVersion", "1.0.0"
+      VALUE "ProductVersion", "1.1.0"
       VALUE "Comments", "Open-source soundboard that plays sounds straight into your microphone"
     END
   END

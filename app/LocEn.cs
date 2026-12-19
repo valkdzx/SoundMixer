@@ -223,5 +223,15 @@ public static partial class Loc
         ["Не удалось перезапустить Windows Audio."] = "Couldn't restart Windows Audio.",
         ["Windows Audio перезапущена."] = "Windows Audio restarted.",
         ["Звуки будут идти в этот микрофон."] = "Sounds will go into this microphone.",
+        ["Проверять обновления"] = "Check for updates",
+        ["Проверить сейчас"] = "Check now",
+        ["У вас последняя версия ({0})."] = "You have the latest version ({0}).",
+        ["Доступна новая версия SoundMixer {0}."] = "A new version of SoundMixer is available: {0}.",
+        ["Обновить"] = "Update",
+        ["Не удалось проверить обновления: {0}"] = "Couldn't check for updates: {0}",
+        ["Скачиваю обновление... {0}%"] = "Downloading the update... {0}%",
+        ["Обновление отменено."] = "Update canceled.",
+        ["Не удалось скачать обновление: {0}"] = "Couldn't download the update: {0}",
+        ["Скачанный файл повреждён."] = "The downloaded file is corrupted.",
     };
 }
