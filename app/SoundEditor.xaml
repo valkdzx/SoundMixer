@@ -1,0 +1,97 @@
+<UserControl x:Class="SoundMixer.SoundEditor"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:SoundMixer">
+    <UserControl.Resources>
+        <Style x:Key="Label" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorTertiaryBrush}" />
+        </Style>
+        <Style x:Key="Value" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="FontFamily" Value="Segoe UI Variable Text, Segoe UI" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="#B3000000">
+        <Border x:Name="Card" Width="760" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}"
+                Margin="16" Padding="28,24,28,22" CornerRadius="14" BorderThickness="1"
+                HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <Border.RenderTransform><ScaleTransform x:Name="CardScale" /></Border.RenderTransform>
+            <StackPanel>
+                <Grid>
+                    <StackPanel>
+                        <TextBlock Text="{local:Tr 'Редактор звука'}" FontSize="22" FontWeight="SemiBold" />
+                        <TextBlock x:Name="SoundName" FontSize="13" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                    </StackPanel>
+                    <Button x:Name="CloseButton" Style="{DynamicResource IconButton}" Width="30" Height="30" FontSize="11" HorizontalAlignment="Right" VerticalAlignment="Top"
+                            Content="&#xF36A;" Click="Cancel_Click" ToolTip="{local:Tr 'Закрыть'}" />
+                </Grid>
+
+                <local:WaveformView x:Name="Wave" Height="170" Margin="0,18,0,0" />
+                <TextBlock Style="{StaticResource Label}" Margin="0,8,0,0"
+                           Text="{local:Tr 'Выделите мышью нужный кусок или тяните белые ручки по краям. Клик без выделения выбирает весь звук.'}" />
+
+                <Grid Margin="0,16,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource Label}" Text="{local:Tr 'Начало'}" />
+                        <TextBlock x:Name="StartText" Style="{StaticResource Value}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1">
+                        <TextBlock Style="{StaticResource Label}" Text="{local:Tr 'Конец'}" />
+                        <TextBlock x:Name="EndText" Style="{StaticResource Value}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource Label}" Text="{local:Tr 'Длина'}" />
+                        <TextBlock x:Name="LengthText" Style="{StaticResource Value}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="3">
+                        <TextBlock Style="{StaticResource Label}" Text="{local:Tr 'Пик'}" />
+                        <TextBlock x:Name="PeakText" Style="{StaticResource Value}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Margin="0,18,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Text="{local:Tr 'Усиление'}" VerticalAlignment="Center" Margin="0,0,14,0" />
+                    <Slider x:Name="GainSlider" Grid.Column="1" Minimum="-24" Maximum="24" TickFrequency="0.5" IsSnapToTickEnabled="True"
+                            VerticalAlignment="Center" ValueChanged="Gain_Changed" />
+                    <TextBlock x:Name="GainText" Grid.Column="2" Width="64" TextAlignment="Right" VerticalAlignment="Center" />
+                    <ui:Button Grid.Column="3" Margin="14,0,0,0" Content="{local:Tr 'Нормализовать'}" Click="Normalize_Click"
+                               ToolTip="{local:Tr 'Сделать выделенный кусок максимально громким без искажений (пик -1 дБ)'}" />
+                </Grid>
+
+                <Grid Margin="0,24,0,0">
+                    <ui:Button x:Name="PreviewButton" HorizontalAlignment="Left" Click="Preview_Click" Padding="14,7">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="PreviewGlyph" FontFamily="{StaticResource IconFont}" Text="&#xF606;" FontSize="14"
+                                       VerticalAlignment="Center" Margin="0,0,8,0" />
+                            <TextBlock x:Name="PreviewText" Text="{local:Tr 'Прослушать'}" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </ui:Button>
+                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                        <ui:Button Content="{local:Tr 'Отмена'}" Click="Cancel_Click" Margin="0,0,8,0" MinWidth="96" />
+                        <ui:Button x:Name="SaveButton" Appearance="Primary" Content="{local:Tr 'Сохранить'}" Click="Save_Click" MinWidth="110"
+                                   ToolTip="{local:Tr 'Сохранит новый файл и подставит его в список. Исходный файл не меняется.'}" />
+                    </StackPanel>
+                </Grid>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

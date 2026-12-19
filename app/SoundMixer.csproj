@@ -1,0 +1,40 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <AssemblyName>SoundMixer</AssemblyName>
+    <RootNamespace>SoundMixer</RootNamespace>
+    <Version>1.0.0</Version>
+    <Product>SoundMixer</Product>
+    <Company>valkdz</Company>
+    <Authors>valkdz</Authors>
+    <Copyright>Copyright (C) 2026 valkdz</Copyright>
+    <AssemblyTitle>SoundMixer</AssemblyTitle>
+    <Description>Open-source soundboard that plays sounds straight into your microphone</Description>
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <SatelliteResourceLanguages>ru;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Windows.Forms" />
+    <Using Remove="System.Drawing" />
+    <Resource Include="app.ico" />
+    <EmbeddedResource Include="..\apo\out\SoundMixerAPO-Setup.exe" LogicalName="SoundMixerAPO-Setup.exe" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+    <PackageReference Include="NAudio.Vorbis" Version="1.5.0" />
+    <PackageReference Include="WPF-UI" Version="3.0.5" />
+  </ItemGroup>
+
+</Project>
+

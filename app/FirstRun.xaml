@@ -1,0 +1,184 @@
+<UserControl x:Class="SoundMixer.FirstRun"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:ui="http://schemas.lepo.co/wpfui/2022/xaml"
+             xmlns:local="clr-namespace:SoundMixer">
+    <UserControl.Resources>
+        <Style x:Key="StepTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="24" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style x:Key="StepText" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="Margin" Value="0,10,0,0" />
+            <Setter Property="LineHeight" Value="21" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        </Style>
+        <Style x:Key="GuideGlyph" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource IconFont}" />
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="Width" Value="36" />
+            <Setter Property="Margin" Value="0,2,0,0" />
+            <Setter Property="VerticalAlignment" Value="Top" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+        </Style>
+        <Style x:Key="GuideText" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="LineHeight" Value="19" />
+        </Style>
+        <Style x:Key="Dot" TargetType="Rectangle">
+            <Setter Property="Width" Value="8" />
+            <Setter Property="Height" Value="8" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Fill" Value="{DynamicResource ControlStrongFillColorDisabledBrush}" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Background="#B3000000">
+        <Border x:Name="Card" Width="620" MaxWidth="{Binding ActualWidth, RelativeSource={RelativeSource AncestorType=Grid}}"
+                Margin="16" Padding="36,30,36,24" CornerRadius="14" BorderThickness="1"
+                HorizontalAlignment="Center" VerticalAlignment="Center" RenderTransformOrigin="0.5,0.5"
+                Background="{DynamicResource SolidBackgroundFillColorBaseBrush}"
+                BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}">
+            <Border.RenderTransform><ScaleTransform x:Name="CardScale" /></Border.RenderTransform>
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <Grid Margin="0,0,0,22">
+                    <StackPanel x:Name="Dots" Orientation="Horizontal" VerticalAlignment="Center">
+                        <Rectangle Style="{StaticResource Dot}" RadiusX="4" RadiusY="4" />
+                        <Rectangle Style="{StaticResource Dot}" RadiusX="4" RadiusY="4" />
+                        <Rectangle Style="{StaticResource Dot}" RadiusX="4" RadiusY="4" />
+                        <Rectangle Style="{StaticResource Dot}" RadiusX="4" RadiusY="4" />
+                        <Rectangle Style="{StaticResource Dot}" RadiusX="4" RadiusY="4" />
+                    </StackPanel>
+                    <TextBlock x:Name="SkipLink" Text="{local:Tr 'Пропустить'}" HorizontalAlignment="Right" Cursor="Hand"
+                               FontSize="13" Foreground="{DynamicResource TextFillColorTertiaryBrush}"
+                               MouseLeftButtonUp="Skip_Click" />
+                </Grid>
+
+                <Grid x:Name="Pages" Grid.Row="1" MinHeight="300">
+                    <Grid.RenderTransform><TranslateTransform x:Name="PagesShift" /></Grid.RenderTransform>
+
+                    <StackPanel x:Name="PageWelcome">
+                        <Border Width="64" Height="64" CornerRadius="14" HorizontalAlignment="Left" Margin="0,0,0,20">
+                            <Border.Background>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#FF4CC2FF" Offset="0" />
+                                    <GradientStop Color="#FF0067C0" Offset="1" />
+                                </LinearGradientBrush>
+                            </Border.Background>
+                            <TextBlock Text="&#xE855;" FontFamily="{StaticResource IconFont}" FontSize="30"
+                                       Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <TextBlock Style="{StaticResource StepTitle}" Text="{local:Tr 'Добро пожаловать в SoundMixer'}" />
+                        <TextBlock Style="{StaticResource StepText}"
+                                   Text="{local:Tr 'Программа проигрывает звуки прямо в микрофон. Их слышат собеседники в Discord, в играх и в любых других программах, а вы слышите их в наушниках.'}" />
+                        <TextBlock Style="{StaticResource StepText}"
+                                   Text="{local:Tr 'Настройка займёт минуту: выберем микрофон, поставим драйвер для него и проверим наушники.'}" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageMic" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource StepTitle}" Text="{local:Tr 'Микрофон'}" />
+                        <TextBlock Style="{StaticResource StepText}"
+                                   Text="{local:Tr 'Выберите микрофон, в который пойдут звуки. Для этого на него ставится небольшой звуковой эффект SoundMixer APO. Windows попросит права администратора, звук на компьютере пропадёт на пару секунд.'}" />
+                        <ComboBox x:Name="MicPick" Margin="0,18,0,0" DisplayMemberPath="Name" SelectionChanged="MicPick_Changed" />
+                        <Border Margin="0,12,0,0" Padding="14,12" CornerRadius="8"
+                                Background="{DynamicResource SubtleFillColorSecondaryBrush}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <Ellipse x:Name="ApoDot" Width="10" Height="10" Fill="Gray" Margin="0,0,12,0" VerticalAlignment="Center" />
+                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock x:Name="ApoTitle" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                    <TextBlock x:Name="ApoText" FontSize="12" Margin="0,2,0,0" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="12,0,0,0">
+                                    <ui:ProgressRing x:Name="ApoBusy" IsIndeterminate="True" Width="22" Height="22"
+                                                     Margin="0,0,10,0" Visibility="Collapsed" />
+                                    <ui:Button x:Name="ApoRemove" Content="{local:Tr 'Удалить'}" Margin="0,0,8,0" Click="ApoRemove_Click" />
+                                    <ui:Button x:Name="ApoInstall" Content="{local:Tr 'Установить'}" Appearance="Primary" Click="ApoInstall_Click" />
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageOut" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource StepTitle}" Text="{local:Tr 'Наушники'}" />
+                        <TextBlock Style="{StaticResource StepText}"
+                                   Text="{local:Tr 'Куда выводить звуки, чтобы вы слышали их сами. Это можно выключить кнопкой с наушниками в плеере.'}" />
+                        <ComboBox x:Name="OutPick" Margin="0,18,0,0" DisplayMemberPath="Name" SelectionChanged="OutPick_Changed" />
+                        <StackPanel Orientation="Horizontal" Margin="0,14,0,0">
+                            <ui:Button Content="{local:Tr 'Проверить звук'}" Click="TestSound_Click" />
+                            <TextBlock x:Name="TestHint" Margin="12,0,0,0" VerticalAlignment="Center" FontSize="12"
+                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+                                       Text="{local:Tr 'Короткий сигнал прозвучит только у вас, в микрофон он не попадёт.'}" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageGuide" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource StepTitle}" Text="{local:Tr 'Как пользоваться'}" />
+                        <Grid Margin="0,18,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <TextBlock Style="{StaticResource GuideGlyph}" Text="&#xF10A;" />
+                            <TextBlock Grid.Column="1" Style="{StaticResource GuideText}" Margin="0,0,0,14">
+                                <Run FontWeight="SemiBold" Text="{local:Tr 'Добавить звуки.'}" /> <Run Text="{local:Tr 'Кнопка «Добавить» или просто перетащите файлы в окно. Подходят MP3, WAV, OGG, FLAC и другие.'}" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="1" Style="{StaticResource GuideGlyph}" Text="&#xF606;" />
+                            <TextBlock Grid.Row="1" Grid.Column="1" Style="{StaticResource GuideText}" Margin="0,0,0,14">
+                                <Run FontWeight="SemiBold" Text="{local:Tr 'Играть.'}" /> <Run Text="{local:Tr 'Двойной клик или Enter. Пробел ставит на паузу, Ctrl+стрелки перематывают на 5 секунд.'}" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="2" Style="{StaticResource GuideGlyph}" Text="&#xF4B9;" />
+                            <TextBlock Grid.Row="2" Grid.Column="1" Style="{StaticResource GuideText}" Margin="0,0,0,14">
+                                <Run FontWeight="SemiBold" Text="{local:Tr 'Горячие клавиши.'}" /> <Run Text="{local:Tr 'Правой кнопкой по звуку, пункт «Назначить клавишу». Клавиши работают и в играх.'}" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="3" Style="{StaticResource GuideGlyph}" Text="&#xE7FA;" />
+                            <TextBlock Grid.Row="3" Grid.Column="1" Style="{StaticResource GuideText}" Margin="0,0,0,14">
+                                <Run FontWeight="SemiBold" Text="{local:Tr 'Куда идёт звук.'}" /> <Run Text="{local:Tr 'Кнопки с микрофоном и наушниками в плеере включают звук для собеседников и для вас.'}" />
+                            </TextBlock>
+                            <TextBlock Grid.Row="4" Style="{StaticResource GuideGlyph}" Text="&#xF287;" />
+                            <TextBlock Grid.Row="4" Grid.Column="1" Style="{StaticResource GuideText}">
+                                <Run FontWeight="SemiBold">Discord.</Run><Run Text="{local:Tr ' Если голос или звуки прерываются, выключите «Эхоподавление» в настройках голоса Discord.'}" />
+                            </TextBlock>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel x:Name="PageDone" Visibility="Collapsed">
+                        <TextBlock Style="{StaticResource StepTitle}" Text="{local:Tr 'Всё готово'}" />
+                        <TextBlock Style="{StaticResource StepText}"
+                                   Text="{local:Tr 'Добавьте первые звуки и попробуйте. Этот мастер можно открыть снова в настройках.'}" />
+                        <ui:ToggleSwitch x:Name="AutostartPick" Margin="0,22,0,0" Content="{local:Tr 'Запускать вместе с Windows (в трее)'}" />
+                        <ui:ToggleSwitch x:Name="TrayPick" Margin="0,14,0,0" Content="{local:Tr 'Сворачивать в трей при закрытии окна'}" />
+                    </StackPanel>
+                </Grid>
+
+                <Grid Grid.Row="2" Margin="0,24,0,0">
+                    <ui:Button x:Name="BackButton" Content="{local:Tr 'Назад'}" HorizontalAlignment="Left" MinWidth="100" Click="Back_Click" />
+                    <ui:Button x:Name="NextButton" Content="{local:Tr 'Далее'}" Appearance="Primary" HorizontalAlignment="Right"
+                               MinWidth="120" Click="Next_Click" />
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,14 @@
+bin/
+obj/
+out/
+dist/
+*.user
+*.suo
+.vs/
+.vscode/
+*.obj
+*.res
+*.pdb
+*.ilk
+*.exp
+*.lib
