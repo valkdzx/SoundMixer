@@ -22,12 +22,13 @@ static const wchar_t* ExeName = L"SoundMixer.exe";
 static const wchar_t* UninstKey = L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\SoundMixer";
 static const wchar_t* RuntimeUrl = L"https://aka.ms/dotnet/9.0/windowsdesktop-runtime-win-x64.exe";
 
-enum { ID_PRIMARY = 1, ID_CANCEL, ID_DESKTOP, ID_LAUNCH, ID_TEXT, ID_PATH, ID_PROGRESS, ID_STATUS };
+enum { ID_PRIMARY = 1, ID_CANCEL, ID_DESKTOP, ID_LAUNCH, ID_TEXT, ID_PATH, ID_PROGRESS, ID_STATUS, ID_PRIVACY };
 enum { WM_PROGRESS = WM_APP + 1, WM_STATUS, WM_FINISHED };
 enum Page { PageWelcome, PageWork, PageDone };
 
 static HINSTANCE g_inst;
-static HWND g_wnd, g_text, g_path, g_desktop, g_launch, g_progress, g_status, g_primary, g_cancel;
+static HWND g_wnd, g_text, g_path, g_desktop, g_launch, g_progress, g_status, g_primary, g_cancel, g_privacy;
+static const wchar_t* PrivacyUrl = L"https://github.com/valkdzx/SoundMixer/blob/main/PRIVACY.md";
 static HFONT g_font, g_titleFont;
 static HBRUSH g_white, g_footer;
 static HICON g_icon;
@@ -395,6 +396,7 @@ static void ShowPage(Page p)
     SetWindowPos(g_text, nullptr, S(28), S(104), S(W - 56), S(textH), SWP_NOZORDER);
     ShowWindow(g_path, welcome && !g_uninstall ? SW_SHOW : SW_HIDE);
     ShowWindow(g_desktop, welcome && !g_uninstall ? SW_SHOW : SW_HIDE);
+    ShowWindow(g_privacy, welcome && !g_uninstall ? SW_SHOW : SW_HIDE);
     ShowWindow(g_progress, work ? SW_SHOW : SW_HIDE);
     ShowWindow(g_status, work ? SW_SHOW : SW_HIDE);
     ShowWindow(g_launch, done && g_finishedOk && !g_uninstall ? SW_SHOW : SW_HIDE);
@@ -433,6 +435,9 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         g_path = Child(L"STATIC", g_installDir.c_str(), SS_PATHELLIPSIS, 28, 128, W - 56, 22, ID_PATH);
         g_desktop = Child(L"BUTTON", T(L"Создать ярлык на рабочем столе", L"Create a desktop shortcut"), BS_AUTOCHECKBOX | WS_TABSTOP, 28, 168, W - 56, 24, ID_DESKTOP);
         SendMessageW(g_desktop, BM_SETCHECK, BST_CHECKED, 0);
+        g_privacy = Child(WC_LINK, T(L"Программа проверяет обновления на GitHub (можно выключить). Если нет .NET, установщик скачает его с сайта Microsoft. <a>Конфиденциальность</a>",
+                                     L"The app checks GitHub for updates (can be turned off). If .NET is missing, the installer downloads it from Microsoft. <a>Privacy</a>"),
+                          WS_TABSTOP, 28, 200, W - 56, 60, ID_PRIVACY);
         g_status = Child(L"STATIC", L"", SS_ENDELLIPSIS, 28, 150, W - 56, 22, ID_STATUS);
         g_progress = Child(PROGRESS_CLASSW, L"", 0, 28, 178, W - 56, 8, ID_PROGRESS);
         SendMessageW(g_progress, PBM_SETRANGE32, 0, 100);
@@ -447,7 +452,7 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_CTLCOLORSTATIC:
     case WM_CTLCOLORBTN:
         SetBkColor((HDC)wp, RGB(255, 255, 255));
-        SetTextColor((HDC)wp, (HWND)lp == g_status ? RGB(96, 96, 96) : RGB(26, 26, 26));
+        SetTextColor((HDC)wp, (HWND)lp == g_status || (HWND)lp == g_privacy ? RGB(96, 96, 96) : RGB(26, 26, 26));
         return (LRESULT)g_white;
     case WM_ERASEBKGND:
         return 1;
@@ -478,6 +483,12 @@ static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         DrawTextW(dc, sub.c_str(), -1, &st, DT_SINGLELINE | DT_LEFT | DT_VCENTER);
         SelectObject(dc, old);
         EndPaint(hwnd, &ps);
+        return 0;
+    }
+    case WM_NOTIFY: {
+        auto* nm = (NMHDR*)lp;
+        if (nm->idFrom == ID_PRIVACY && (nm->code == NM_CLICK || nm->code == NM_RETURN))
+            ShellExecuteW(hwnd, L"open", PrivacyUrl, nullptr, nullptr, SW_SHOWNORMAL);
         return 0;
     }
     case WM_COMMAND:
@@ -626,7 +637,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int)
 
     SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
     g_dpi = (int)GetDpiForSystem();
-    INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES};
+    INITCOMMONCONTROLSEX icc = {sizeof(icc), ICC_PROGRESS_CLASS | ICC_STANDARD_CLASSES | ICC_LINK_CLASS};
     InitCommonControlsEx(&icc);
 
     g_font = CreateFontW(-MulDiv(10, g_dpi, 72), 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, CLEARTYPE_QUALITY, 0, L"Segoe UI");

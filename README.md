@@ -53,7 +53,13 @@ Output: `dist\SoundMixer.exe` and `dist\SoundMixer-Setup.exe`.
 | `app` | WPF app (C#, .NET 9, [WPF-UI](https://github.com/lepoco/wpfui), [NAudio](https://github.com/naudio/NAudio)) |
 | `apo` | APO DLL and its installer (C++) |
 | `setup` | Single-file installer (C++) |
-| `tools` | Icon generator |
+
+Release builds are made by [GitHub Actions](.github/workflows/build.yml) from this repository.
+
+## Privacy and code signing
+
+- [Privacy policy](PRIVACY.md): no telemetry, the only network request is the update check, which can be turned off.
+- [Code signing policy](CODE_SIGNING_POLICY.md)
 
 ## License
 
@@ -68,5 +74,7 @@ MIT
 **Возможности:** звук в микрофон через APO, горячие клавиши в играх, наложение звуков, громкость каждого звука, прослушивание в наушниках, push-to-talk, обрезка и нормализация, запись с микрофона или звука компьютера, категории, избранное, поиск, трей и автозапуск, русский и английский интерфейс.
 
 **Установка:** скачайте `SoundMixer-Setup.exe` в [Releases](../../releases). При первом запуске мастер поможет выбрать микрофон и установить APO. Удаление через «Параметры → Приложения», APO удаляется вместе с программой.
+
+**Конфиденциальность:** телеметрии нет, программа выходит в сеть только для проверки обновлений (выключается в настройках). Подробнее в [PRIVACY.md](PRIVACY.md).
 
 **Античиты:** APO работает внутри `audiodg.exe`, а не в игре. Но гарантировать, что все античиты отнесутся к нему спокойно, нельзя.

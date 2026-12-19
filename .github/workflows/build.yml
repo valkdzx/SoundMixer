@@ -1,0 +1,54 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 9.0.x
+
+      - name: Check version matches tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}".TrimStart('v')
+          $ver = ([xml](Get-Content app/SoundMixer.csproj)).Project.PropertyGroup.Version | Where-Object { $_ } | Select-Object -First 1
+          if ($ver -ne $tag) { throw "Tag $tag does not match app version $ver" }
+          if (-not (Select-String -Path setup/setup.cpp -SimpleMatch "AppVersion = L`"$tag`"")) { throw "setup.cpp AppVersion is not $tag" }
+
+      - name: Build
+        shell: cmd
+        run: build_all.bat
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SoundMixer-unsigned
+          path: |
+            dist/SoundMixer-Setup.exe
+            dist/SoundMixer.exe
+            apo/out/SoundMixerAPO.dll
+            apo/out/SoundMixerAPO-Setup.exe
+          if-no-files-found: error
+
+      - name: Draft release
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "${{ github.ref_name }}" 2>$null
+          if ($LASTEXITCODE -eq 0) { Write-Host "Release already exists, not touching it"; exit 0 }
+          gh release create "${{ github.ref_name }}" dist/SoundMixer-Setup.exe --draft --title "SoundMixer ${{ github.ref_name }}" --generate-notes
